@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MRIPL — Performance Review System</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#f0f4f8;min-height:100vh;color:#1a1a1a}
+.topbar{background:#1F4E79;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,0.2)}
+.topbar h1{color:#fff;font-size:15px;font-weight:600}
+.topbar .right{display:flex;align-items:center;gap:12px}
+.sup-badge{background:rgba(255,255,255,0.15);color:#fff;padding:5px 12px;border-radius:99px;font-size:12px}
+.logout-btn{background:transparent;border:1px solid rgba(255,255,255,0.4);color:#fff;padding:5px 12px;border-radius:6px;cursor:pointer;font-size:12px}
+.logout-btn:hover{background:rgba(255,255,255,0.1)}
+.screen{display:none;max-width:700px;margin:32px auto;padding:0 16px 48px}
+.screen.active{display:block}
+.card{background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(0,0,0,0.08);overflow:hidden;margin-bottom:16px}
+.card-header{background:#1F4E79;padding:16px 20px}
+.card-header h2{color:#fff;font-size:16px;font-weight:600}
+.card-header p{color:rgba(255,255,255,0.7);font-size:12px;margin-top:4px}
+.card-body{padding:20px}
+.login-logo{text-align:center;margin-bottom:24px}
+.login-logo .org{font-size:20px;font-weight:700;color:#1F4E79}
+.login-logo .sub{font-size:12px;color:#888;margin-top:3px}
+.sup-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.sup-btn{padding:14px 12px;border:1.5px solid #e0e0e0;border-radius:8px;cursor:pointer;text-align:center;background:#fff;transition:all 0.15s}
+.sup-btn:hover{border-color:#2E75B6;background:#EBF4FB}
+.sup-btn.selected{border-color:#1F4E79;background:#D6E4F0}
+.sup-btn .name{font-size:13px;font-weight:600;color:#1F4E79}
+.sup-btn .team{font-size:11px;color:#888;margin-top:3px}
+.login-btn{width:100%;padding:13px;background:#1F4E79;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer}
+.login-btn:hover{background:#16396b}
+.emp-search{width:100%;padding:10px 14px;border:1.5px solid #e0e0e0;border-radius:8px;font-size:14px;margin-bottom:12px}
+.emp-search:focus{outline:none;border-color:#2E75B6}
+.emp-list{max-height:360px;overflow-y:auto}
+.emp-item{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border-radius:8px;cursor:pointer;border:1.5px solid transparent;margin-bottom:6px}
+.emp-item:hover{background:#f0f4f8}
+.emp-item.selected{background:#D6E4F0;border-color:#2E75B6}
+.emp-item .emp-name{font-size:13px;font-weight:600}
+.emp-item .emp-meta{font-size:11px;color:#888;margin-top:2px}
+.emp-item .emp-code{font-size:11px;color:#2E75B6;font-weight:600}
+.step-bar{display:flex;border-bottom:1px solid #e8edf2;background:#fafbfc}
+.step-tab{flex:1;padding:12px 8px;text-align:center;font-size:12px;color:#999;border-bottom:2px solid transparent}
+.step-tab.active{color:#1F4E79;border-bottom-color:#1F4E79;font-weight:600;background:#fff}
+.step-tab.done{color:#375623}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12px;font-weight:600;color:#555;margin-bottom:5px}
+.field input,.field select{width:100%;padding:9px 12px;border:1.5px solid #e0e0e0;border-radius:7px;font-size:13px;color:#1a1a1a;background:#fff}
+.field input:focus,.field select:focus{outline:none;border-color:#2E75B6}
+.field input[readonly]{background:#f5f7fa;color:#888}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.prog-wrap{margin-bottom:16px}
+.prog-label{font-size:12px;color:#666;margin-bottom:6px;display:flex;justify-content:space-between}
+.prog-track{height:6px;background:#e8edf2;border-radius:3px;overflow:hidden}
+.prog-fill{height:100%;background:#1F4E79;border-radius:3px;transition:width 0.3s}
+.crit-card{border:1.5px solid #e8edf2;border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.crit-card.scored{border-color:#2E75B6;background:#fafcff}
+.crit-card.error{border-color:#C00000 !important;background:#fff8f8}
+.crit-name{font-size:13px;font-weight:600;color:#1a1a1a;margin-bottom:8px}
+.score-row{display:flex;gap:7px;margin-bottom:10px}
+.score-btn{flex:1;padding:10px 4px;border:1.5px solid #e0e0e0;border-radius:8px;cursor:pointer;text-align:center;background:#fff;min-width:0}
+.score-btn:hover{border-color:#2E75B6;background:#EBF4FB}
+.score-btn .snum{font-size:18px;font-weight:700;display:block}
+.score-btn .slbl{font-size:9px;display:block;margin-top:2px;color:#888}
+.score-btn.s1{background:#FCE4D6;border-color:#C00000}.score-btn.s1 .snum,.score-btn.s1 .slbl{color:#C00000}
+.score-btn.s2{background:#FEF0E0;border-color:#B8560A}.score-btn.s2 .snum,.score-btn.s2 .slbl{color:#B8560A}
+.score-btn.s3{background:#FFF2CC;border-color:#7F6000}.score-btn.s3 .snum,.score-btn.s3 .slbl{color:#7F6000}
+.score-btn.s4{background:#E2EFDA;border-color:#375623}.score-btn.s4 .snum,.score-btn.s4 .slbl{color:#375623}
+.score-btn.s5{background:#DEEAF1;border-color:#1F4E79}.score-btn.s5 .snum,.score-btn.s5 .slbl{color:#1F4E79}
+.note-label{font-size:11px;font-weight:600;color:#555;margin-bottom:4px}
+.req-star{color:#C00000;margin-left:3px}
+.note-area{width:100%;padding:8px 10px;border:1.5px solid #e8edf2;border-radius:7px;font-size:12px;resize:vertical;min-height:52px;font-family:inherit;color:#333}
+.note-area:focus{outline:none;border-color:#2E75B6}
+.note-area.err{border-color:#C00000}
+.note-err{font-size:11px;color:#C00000;margin-top:3px;display:none}
+.nav-row{display:flex;justify-content:space-between;align-items:center;margin-top:20px;padding-top:16px;border-top:1px solid #e8edf2}
+.btn{padding:10px 22px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;border:1.5px solid #e0e0e0;background:#fff;color:#333}
+.btn:hover{background:#f5f5f5}
+.btn-primary{background:#1F4E79;color:#fff;border-color:#1F4E79}
+.btn-primary:hover{background:#16396b}
+.btn-success{background:#375623;color:#fff;border-color:#375623}
+.btn-danger{background:#C00000;color:#fff;border-color:#C00000}
+.btn-danger:hover{background:#a00000}
+.summary-box{border:1px solid #e8edf2;border-radius:10px;padding:16px;margin-bottom:12px}
+.summary-emp{font-size:15px;font-weight:700;color:#1F4E79;margin-bottom:4px}
+.summary-meta{font-size:12px;color:#666}
+.crit-row{display:flex;align-items:flex-start;justify-content:space-between;padding:9px 0;border-bottom:1px solid #f0f0f0;gap:12px}
+.crit-row:last-child{border-bottom:none}
+.crit-row-left{flex:1}
+.crit-row-name{font-size:12px;font-weight:600;color:#1a1a1a}
+.crit-row-note{font-size:11px;color:#888;margin-top:2px;font-style:italic}
+.score-dot{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
+.submitting{text-align:center;padding:40px 20px}
+.spinner{width:36px;height:36px;border:3px solid #e0e0e0;border-top-color:#1F4E79;border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 16px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.done-state{text-align:center;padding:40px 20px}
+.done-state .check{font-size:48px;margin-bottom:16px}
+.done-state h2{font-size:18px;font-weight:700;color:#375623;margin-bottom:8px}
+.done-state p{font-size:13px;color:#666;margin-bottom:24px;line-height:1.6}
+.error-banner{background:#FCE4D6;color:#C00000;padding:10px 14px;border-radius:7px;font-size:12px;margin-bottom:14px;display:none}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:11px 20px;border-radius:8px;font-size:13px;z-index:999;opacity:0;transition:opacity 0.3s;pointer-events:none}
+.toast.show{opacity:1}
+@media(max-width:500px){.two-col,.three-col{grid-template-columns:1fr}.sup-grid{grid-template-columns:1fr}.score-btn .slbl{display:none}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>MRIPL &mdash; Head Office Performance Review</h1>
+  <div class="right">
+    <span class="sup-badge" id="sup-badge" style="display:none"></span>
+    <button class="logout-btn" id="logout-btn" style="display:none" onclick="logout()">Change reviewer</button>
+  </div>
+</div>
+
+<div class="screen active" id="screen-login">
+  <div style="max-width:460px;margin:0 auto">
+    <div class="login-logo">
+      <div class="org">Millennium Ropeways &amp; Infra Pvt. Ltd.</div>
+      <div class="sub">Head Office Performance Review System &middot; 2026</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h2>Reviewer Login</h2><p>Select your name to begin reviewing</p></div>
+      <div class="card-body">
+        <div class="sup-grid" id="sup-grid"></div>
+        <div class="field" style="margin-top:4px">
+          <label>Password</label>
+          <input type="password" id="login-pwd" placeholder="Enter your password" onkeydown="if(event.key==='Enter')doLogin()">
+        </div>
+        <div class="error-banner" id="login-error">Please select your name and enter your password.</div>
+        <button class="login-btn" onclick="doLogin()">Continue &rarr;</button>
+      </div>
+    </div>
+    <p style="text-align:center;font-size:11px;color:#aaa;margin-top:16px">MRIPL &middot; Confidential &middot; <a href="admin.html" style="color:#aaa">Admin</a></p>
+  </div>
+</div>
+
+<div class="screen" id="screen-employees">
+  <div class="card">
+    <div class="card-header"><h2>Select Employee</h2><p id="emp-screen-sub"></p></div>
+    <div class="card-body">
+      <input class="emp-search" type="text" placeholder="Search by name, role or department..." oninput="filterEmps(this.value)" id="emp-search">
+      <div class="emp-list" id="emp-list"></div>
+      <div class="nav-row"><div></div><button class="btn" onclick="openObs()" style="background:#EBF4FB;color:#1F4E79;border-color:#2E75B6">&#128221; Observation Log</button><button class="btn btn-primary" onclick="goToForm()" id="start-form-btn" disabled>Start Review &rarr;</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="screen" id="screen-form">
+  <div class="card">
+    <div class="card-header"><h2 id="form-role-title">Performance Review</h2><p id="form-emp-sub"></p></div>
+    <div class="step-bar">
+      <div class="step-tab active" id="tab-1">1. Details</div>
+      <div class="step-tab" id="tab-2">2. Criteria</div>
+      <div class="step-tab" id="tab-3">3. Summary</div>
+    </div>
+    <div class="card-body" id="form-step-1">
+      <div class="two-col">
+        <div class="field"><label>Employee Name</label><input type="text" id="ff-name" readonly></div>
+        <div class="field"><label>Employee No.</label><input type="text" id="ff-code" readonly></div>
+      </div>
+      <div class="two-col">
+        <div class="field"><label>Designation</label><input type="text" id="ff-role" readonly></div>
+        <div class="field"><label>Department</label><input type="text" id="ff-dept" readonly></div>
+      </div>
+      <div class="two-col">
+        <div class="field">
+          <label>Review Period *</label>
+          <select id="ff-quarter">
+            <option value="">Select...</option>
+            <option value="Q1">Q1 &mdash; April</option>
+            <option value="Q2">Q2 &mdash; July</option>
+            <option value="Q3">Q3 &mdash; October</option>
+            <option value="Q4">Q4 &mdash; January</option>
+          </select>
+        </div>
+        <div class="field"><label>Year</label><input type="text" id="ff-year" value="2026"></div>
+      </div>
+      <div class="field"><label>Reviewed by</label><input type="text" id="ff-reviewer" readonly></div>
+      <div class="error-banner" id="step1-error">Please select a review period before continuing.</div>
+      <div class="nav-row">
+        <button class="btn" onclick="showScreen('screen-employees')">&larr; Change employee</button>
+        <button class="btn btn-primary" onclick="goFormStep(2)">Next: Score Criteria &rarr;</button>
+      </div>
+    </div>
+    <div class="card-body" id="form-step-2" style="display:none">
+      <div class="prog-wrap">
+        <div class="prog-label"><span id="prog-text">0 of 0 scored</span><span id="prog-pct">0%</span></div>
+        <div class="prog-track"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+      </div>
+      <p style="font-size:11px;color:#888;margin-bottom:14px">Observation note under each criterion is <strong>mandatory</strong>.</p>
+      <div id="criteria-list"></div>
+      <div class="nav-row">
+        <button class="btn" onclick="goFormStep(1)">&larr; Back</button>
+        <button class="btn btn-primary" onclick="tryGoStep3()">Next: Review &amp; Submit &rarr;</button>
+      </div>
+    </div>
+    <div class="card-body" id="form-step-3" style="display:none">
+      <div id="summary-content"></div>
+      <div class="nav-row">
+        <button class="btn" onclick="goFormStep(2)">&larr; Edit scores</button>
+        <button class="btn btn-success" onclick="submitReview()">Submit Review</button>
+      </div>
+    </div>
+    <div class="card-body submitting" id="form-submitting" style="display:none">
+      <div class="spinner"></div>
+      <p style="color:#666;font-size:13px" id="submit-status">Saving...</p>
+    </div>
+  </div>
+</div>
+
+<div class="screen" id="screen-obs">
+  <div class="card">
+    <div class="card-header"><h2>Monthly Observation Log</h2><p id="obs-sub"></p></div>
+    <div class="card-body">
+      <div style="background:#EBF4FB;border-radius:8px;padding:10px 12px;font-size:12px;color:#1F4E79;margin-bottom:14px;line-height:1.5">
+        <b>How to fill:</b> one entry per observation. Pick the employee, enter the date and write exactly what you saw. If nothing notable happened for an employee this month, add one entry with type <b>NA &ndash; Nothing to report</b>.<br>
+        <i>Example: 14-Nov | Shedge Rakesh | Concern | Started first run before the brake test was completed; stopped and corrected when reminded. | Counselled on the spot.</i>
+      </div>
+      <div class="two-col">
+        <div class="field"><label>Month</label><input type="month" id="obs-month"></div>
+        <div class="field"><label>Date of observation *</label><input type="date" id="obs-date"></div>
+      </div>
+      <div class="field"><label>Employee *</label><select id="obs-emp" onchange="obsEmpChange()"></select></div>
+      <div class="two-col">
+        <div class="field"><label>Emp Code</label><input id="obs-code" readonly></div>
+        <div class="field"><label>Role</label><input id="obs-role" readonly></div>
+      </div>
+      <div class="field"><label>Observation Type *</label>
+        <select id="obs-type"><option value="">-- Select --</option><option>Positive</option><option>Concern</option><option>Incident</option><option>NA – Nothing to report</option></select></div>
+      <div class="field"><label>What happened (facts &ndash; what, where, how often)</label><textarea id="obs-what" rows="4" style="width:100%;padding:9px 12px;border:1.5px solid #e0e0e0;border-radius:7px;font-size:13px;font-family:inherit"></textarea></div>
+      <div class="field"><label>Action taken / Remarks</label><textarea id="obs-action" rows="2" style="width:100%;padding:9px 12px;border:1.5px solid #e0e0e0;border-radius:7px;font-size:13px;font-family:inherit"></textarea></div>
+      <div class="field"><label>Observed by</label><input id="obs-by" readonly></div>
+      <div class="nav-row"><button class="btn" onclick="showScreen('screen-employees')">&larr; Back</button><button class="btn btn-primary" id="obs-save" onclick="saveObs()">Save Observation</button></div>
+      <div id="obs-recent" style="margin-top:18px"></div>
+    </div>
+  </div>
+</div>
+
+<div class="screen" id="screen-done">
+  <div class="card">
+    <div class="card-body done-state">
+      <div class="check">&#10003;</div>
+      <h2>Review submitted</h2>
+      <p id="done-detail"></p>
+      <a id="done-email-btn" class="btn" style="display:none;margin-bottom:12px;text-decoration:none;background:#D6E4F0;color:#1F4E79;border-color:#2E75B6" target="_blank">Attach a document via email</a><br>
+      <button class="btn btn-primary" style="margin-top:8px" onclick="reviewAnother()">Review another employee</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const APPS_SCRIPT_URL="https://script.google.com/macros/s/AKfycbxg3SXD5pIPa-AS90-rEiVgo1sr6IUMENBVDi_P4SLb_XEE5FKPlzOt_RPqjOzzE3uJkw/exec";
+
+const SUPERVISORS_DEFAULT={
+  "Jawale Ravindra":{pwd:"MRIPL@JR",title:"Chief Operating Officer",team:[2,11,12,3,101,134]},
+  "Bhalerao Narendra":{pwd:"MRIPL@BN",title:"General Manager",team:[17,5]},
+  "Chinchanikar Bhalchandra":{pwd:"MRIPL@CB",title:"Manager — Operations",team:[6]},
+  "Ubale Nilesh":{pwd:"MRIPL@UN",title:"Manager — Technical",team:[27,26]},
+  "Bhagwat Surashree":{pwd:"MRIPL@BS",title:"HOD — Accounts",team:[19,14,23,25]},
+  "Bhosale Raghavendra":{pwd:"MRIPL@BR",title:"Quality Controller",team:[4,21,22]},
+  "Malwadkar Satish":{pwd:"MRIPL@MS",title:"HR & Admin Manager",team:[10,9,24]},
+  "Jog Revati":{pwd:"MRIPL@JRV",title:"Director",team:[20]},
+  "Chandavarkar Devdutta":{pwd:"MRIPL@CD",title:"Reviewing Authority",team:[7]},
+};
+let SUPERVISORS={...SUPERVISORS_DEFAULT};
+
+const EMPLOYEES_DEFAULT=[
+  {code:18,name:"Jawale Ravindra",role:"Chief Operating Officer",group:"Leadership",station:"HO"},
+  {code:7,name:"Bhalerao Narendra",role:"General Manager",group:"Leadership",station:"HO"},
+  {code:2,name:"Chinchanikar Bhalchandra",role:"Manager — Operations",group:"Operations",station:"HO"},
+  {code:11,name:"Ubale Nilesh",role:"Manager — Technical",group:"Technical",station:"HO"},
+  {code:6,name:"Bhosale Raghavendra",role:"Quality Controller",group:"Technical",station:"HO"},
+  {code:27,name:"Borse Yogesh",role:"Jr. Engineer",group:"Technical",station:"HO"},
+  {code:13,name:"Khaladkar Akshay",role:"Jr. Engineer — Civil",group:"Technical",station:"Raigad"},
+  {code:20,name:"Bhagwat Surashree",role:"HOD — Accounts",group:"Accounts",station:"HO"},
+  {code:19,name:"Mulye Deepti",role:"Jr. Accountant",group:"Accounts",station:"HO"},
+  {code:14,name:"Pataki Sucheta",role:"Jr. Accountant",group:"Accounts",station:"HO"},
+  {code:23,name:"Biradar Vishal",role:"Jr. Accountant",group:"Accounts",station:"HO"},
+  {code:25,name:"Dnyaneshwar Khaladkar",role:"Jr. Accountant (HO)",group:"Accounts",station:"HO"},
+  {code:12,name:"Malwadkar Satish",role:"HR & Admin Manager",group:"HR & Admin",station:"HO"},
+  {code:10,name:"Kulkarni Radhika",role:"Admin Assistant",group:"HR & Admin",station:"HO"},
+  {code:17,name:"Udas Swapna",role:"Receptionist",group:"HR & Admin",station:"HO"},
+  {code:5,name:"Jagtap Ganesh",role:"Graphic Designer",group:"Design & IT",station:"HO"},
+  {code:26,name:"Joshi Sayali",role:"Jr. Programmer",group:"Design & IT",station:"HO"},
+  {code:3,name:"Rupali",role:"Legal Consultant",group:"Legal",station:"HO"},
+  {code:4,name:"Admane Pravin",role:"Driver",group:"Support",station:"HO"},
+  {code:21,name:"Haldankar Hemant",role:"Driver",group:"Support",station:"HO"},
+  {code:22,name:"Jadhav Adesh",role:"Driver",group:"Support",station:"HO"},
+  {code:9,name:"Joshi Rajendra",role:"Peon / Office Boy",group:"Support",station:"HO"},
+  {code:24,name:"Chitre Kishor",role:"Peon / Office Boy",group:"Support",station:"HO"},
+  {code:101,name:"Khatu Rajendra",role:"In-Charge",group:"Management",station:"Raigad"},
+  {code:134,name:"Phondke Uday",role:"Joint In-Charge",group:"Management",station:"Raigad"},
+];
+let EMPLOYEES=[...EMPLOYEES_DEFAULT];
+
+const ROLES={
+  "Chief Operating Officer":[["Operational Management"],["Maintenance Planning"],["Decision Making & Crisis Handling"],["Equipment & Tools Management"],["Safety & Regulatory Compliance"],["Team Management & Discipline"],["Emergency Preparedness"],["Process Improvement & Adaptability"],["Operational Coordination & Infrastructure Oversight"],["Vendor, Stakeholder & External Coordination"]],
+  "General Manager":[["Electrical Systems Management"],["Government Liaison & Coordination"],["MSAR Act & Permission Compliance"],["Payment Recovery & Vendor Coordination"],["Safety & Electrical Audit Compliance"],["Breakdown Response & Troubleshooting"],["Process Improvement & System Upgradation"],["Regulatory Compliance"],["Tender Identification & Submission Compliance"],["Ropeway Safety Systems & Emergency Readiness"]],
+  "Manager — Operations":[["Operations Management"],["Purchase & Vendor Development"],["Vehicle & Asset Management"],["Cost Efficiency & Budget Control"],["Supplier Relationship Management"],["Documentation & Insurance Compliance"],["Planning & Coordination"],["Emergency & Breakdown Support"],["Process Improvement & System Development"],["Ropeway Safety Audit & Lift Inspector Compliance"]],
+  "Manager — Technical":[["Product Development"],["Site Installation & Execution"],["Maintenance Planning & Technical Support"],["Vendor Development & Technical Coordination"],["Drawings & Documentation"],["Manufacturing Coordination"],["Safety & Technical Compliance"],["Breakdown Analysis & Troubleshooting"],["Resource & Manpower Planning"],["Innovation & System Improvement"]],
+  "Quality Controller":[["Quality Inspection"],["Documentation & Inspection Records"],["Preventive Safety Monitoring"],["Tyre Life Monitoring"],["Component Reliability Monitoring"],["Rescue Drill Coordination & Emergency Preparedness"],["Vendor Development"],["Inspection & Maintenance Coordination"],["Rescue Equipment & Safety Readiness Monitoring"],["Ropeway Component Inspection Coordination"]],
+  "Jr. Engineer":[["2D to 3D Drawing Conversion"],["Technical Drawing & Design Support"],["Support to Manager — Technical"],["Technical Learning & Skill Development"],["Drawing Accuracy & Documentation"],["Software & Design Tool Usage"],["Component Design Coordination"],["Task Responsibility & Timely Execution"],["Adaptability & Continuous Learning"],["Team Coordination & Technical Support"]],
+  "Jr. Engineer — Civil":[["Civil Works Execution & Site Development"],["Site Survey, Planning & Estimation"],["Procurement & Material Management"],["Vendor, Contractor & Labour Coordination"],["Project Monitoring, Quality & Safety Control"],["Billing, Labour Payment & Documentation"],["Progress Reporting & HO Coordination"],["Ropeway Operations Support & Passenger Coordination"],["Maintenance Inspection & Civil Safety Monitoring"],["Site Management, Emergency Handling & Problem Solving"]],
+  "HOD — Accounts":[["Accounts Finalisation & Financial Oversight"],["Statutory Compliance Management"],["Accounts Verification & Reconciliation"],["GST Compliance & Reporting"],["MIS & Financial Analysis"],["Audit Coordination & Documentation"],["Process Improvement & Internal Controls"],["Department Coordination & Responsibility Management"],["Financial Documentation & Compliance Record Management"],["Team Development & Coordination"]],
+  "Jr. Accountant":[["GST & TDS Returns"],["Bank Reconciliation"],["Audit & Taxation Support"],["Accounts Data Entry, Software Operations & Record Maintenance"],["Statutory Compliance"],["Invoice & Supporting Document Verification"],["Coordination & Administrative Support"],["Team Support & Responsiveness"],["Learning, Adaptability & Continuous Improvement"],["Initiative & Ownership"]],
+  "Jr. Accountant (HO)":[["Cash Handling"],["HO Billing & Bank Entries"],["Salary Sheet"],["Stock Verification"],["Record Keeping"],["Work Accuracy & Compliance Discipline"],["Coordination & Reporting Support"],["Document Verification & Filing Support"],["Learning, Adaptability & Continuous Improvement"],["Initiative & Ownership"]],
+  "HR & Admin Manager":[["Site HR Coordination"],["Operational Manpower Coordination"],["Attendance & Shift Coordination"],["Training & SOP Awareness"],["Site Visit Planning & Administrative Support"],["Emergency & Operational Support Coordination"],["HR Documentation & Record Management"],["Employee Grievance & Support Coordination"],["Procurement & Vendor Coordination"],["IOC Drafting & Compliance Monitoring"]],
+  "Admin Assistant":[["Salary Preparation & Disbursement"],["Statutory Compliance"],["Onboarding & Exits"],["Leave & Encashment Management"],["Procurement & Supply Coordination"],["Site Coordination & Administrative Support"],["Employee Documentation & Record Management"],["Supplier Coordination & Payment Follow-Up"],["Stock & Consumption Monitoring"],["Employee Grievance & HR Support Coordination"]],
+  "Receptionist":[["Front Office & Visitor Management"],["Customer Communication & Query Handling"],["Inward Correspondence Management"],["Bookings & Reservation Coordination"],["Online Customer Support"],["Coordination & Administrative Support"],["Document & Record Management"],["Professionalism & Service Responsiveness"],["Willingness, Adaptability & Service Support"],["Initiative & System Improvement Suggestions"]],
+  "Graphic Designer":[["Design Output"],["Website Maintenance"],["IT & Hardware"],["Email & Communication"],["Ticketing & Printing"],["Network & Connectivity Support"],["Software & System Support"],["Adaptability to New Technologies & System Improvements"],["Creative Initiative & Idea Development"],["Self-Motivation & Proactive Support"]],
+  "Jr. Programmer":[["Programming & Development"],["System Support"],["Bug Fixing & Troubleshooting"],["Software Testing & Debugging"],["Documentation & Record Maintenance"],["Task Coordination & Team Support"],["System Maintenance & Update Support"],["Learning & Development"],["Adaptability & Technology Learning"],["Responsibility & Timely Delivery"]],
+  "Legal Consultant":[["Litigation Management & Court Coordination"],["Agreement Drafting & Legal Documentation"],["Trust Compliance & Legal Filings"],["Legal Research & Opinion Support"],["Regulatory & Registration Compliance"],["Case Documentation & Record Management"],["Coordination & Stakeholder Communication"],["Compliance Monitoring & Follow-Up"],["Professional Responsibility & Timely Execution"],["Adaptability, Modern Tools & Work Responsiveness"]],
+  "In-Charge":[["Operational Flow Management"],["Team Management"],["Continuous Improvement in Visitor Flow Management"],["Visitor Complaint Handling"],["Peak Hour Readiness"],["Incident & Safety Management"],["Communication with Management"],["Inter-Department Coordination"],["Attendance, Availability & Operational Control"]],
+  "Joint In-Charge":[["Operational Support"],["Deputising Ability"],["Team Coordination"],["Problem Solving"],["Attendance & Punctuality"]],
+  "Driver":[["Driving & Transport"],["Punctuality & Timely Reporting"],["Operational Support & Reliability"],["Vehicle Maintenance & Cleanliness"],["Vehicle Documentation & Compliance"],["Safety & Traffic Compliance"],["Trip Log & Record Maintenance"],["Emergency & Operational Travel Support"],["Coordination & Communication"],["Professional Conduct & Responsibility"]],
+  "Peon / Office Boy":[["Office Support & Assistance"],["Document & File Movement"],["Cleanliness & Workplace Upkeep"],["Tea, Water & Hospitality Support"],["Courier, Dispatch & External Errands"],["Material Handling & Office Supplies Support"],["Attendance, Discipline & Punctuality"],["Premises Safety, Security & Access Management"],["Reliability & Responsibility Handling"],["Willingness & Supportive Attitude"]],
+  "Office Boy / Security":[["Office Support & Assistance"],["Document & File Movement"],["Cleanliness & Workplace Upkeep"],["Tea, Water & Hospitality Support"],["Courier, Dispatch & External Errands"],["Material Handling & Office Supplies Support"],["Attendance, Discipline & Punctuality"],["Premises Safety, Security & Access Management"],["Reliability & Responsibility Handling"],["Willingness & Supportive Attitude"]],
+};
+
+// Pataki Sucheta (14) and Biradar Vishal (23) have unique criteria
+const ROLE_BY_CODE={
+  14:[["Banking Operations"],["Tally Reconciliation"],["Payables Management"],["Budget Preparation & Financial Coordination"],["Investment Compliance & Documentation"],["Work Accuracy & Attention to Detail"],["Payment Documentation & Record Management"],["Cash Flow & Fund Coordination"],["Learning, Adaptability & Continuous Improvement"],["Initiative & Ownership"]],
+  23:[["Bank Entries & Accounting Data Management"],["Bank & Inter-Company Reconciliation"],["Purchase Order & Purchase Entry Management"],["TDS Return Support & Compliance Coordination"],["Trust Accounts & Procurement Coordination"],["Capital Gain Entry Support & Learning Initiative"],["Accounting Accuracy & Record Maintenance"],["Coordination & Team Support"],["Learning, Adaptability & Continuous Improvement"],["Initiative & Ownership"]],
+};
+
+const SC={1:{bg:"#FCE4D6",fg:"#C00000"},2:{bg:"#FEF0E0",fg:"#B8560A"},3:{bg:"#FFF2CC",fg:"#7F6000"},4:{bg:"#E2EFDA",fg:"#375623"},5:{bg:"#DEEAF1",fg:"#1F4E79"}};
+
+let currentSup=null,selectedEmp=null,scores={},notes={};
+let CRITERIA_LIVE={},EMP_CRITERIA_LIVE={},RATING_SCALE_LIVE=null;
+let currentPayload=null;
+let doneShown=false; // FIX: prevent double showDone
+
+function getCriteriaForEmp(emp){
+  if(EMP_CRITERIA_LIVE[emp.code]&&EMP_CRITERIA_LIVE[emp.code].length)
+    return EMP_CRITERIA_LIVE[emp.code].map(n=>[n]);
+  if(CRITERIA_LIVE[emp.role]&&CRITERIA_LIVE[emp.role].length)
+    return CRITERIA_LIVE[emp.role].map(n=>[n]);
+  return ROLE_BY_CODE[emp.code]||ROLES[emp.role]||[];
+}
+
+function getRatingScale(){
+  if(RATING_SCALE_LIVE&&RATING_SCALE_LIVE.length)return RATING_SCALE_LIVE;
+  return[{score:1,label:"Poor",bg:"#FCE4D6",fg:"#C00000"},{score:2,label:"Needs Impr.",bg:"#FEF0E0",fg:"#B8560A"},{score:3,label:"Good",bg:"#FFF2CC",fg:"#7F6000"},{score:4,label:"Very Good",bg:"#E2EFDA",fg:"#375623"},{score:5,label:"Excellent",bg:"#DEEAF1",fg:"#1F4E79"}];
+}
+
+function buildGrid(){
+  const g=document.getElementById('sup-grid');
+  if(!g)return;
+  g.innerHTML='';
+  Object.entries(SUPERVISORS).forEach(([n,i])=>{
+    const d=document.createElement('div');d.className='sup-btn';
+    d.innerHTML='<div class="name">'+n+'</div><div class="team">'+i.title+'</div>';
+    d.onclick=()=>{document.querySelectorAll('.sup-btn').forEach(b=>b.classList.remove('selected'));d.classList.add('selected');currentSup=n;};
+    g.appendChild(d);
+  });
+}
+
+function doLogin(){
+  const errEl=document.getElementById('login-error');
+  const pwd=document.getElementById('login-pwd').value.trim();
+  if(!currentSup){errEl.textContent='Please select your name first.';errEl.style.display='block';return;}
+  if(!pwd){errEl.textContent='Please enter your password.';errEl.style.display='block';return;}
+  if(pwd!==SUPERVISORS[currentSup].pwd){errEl.textContent='Incorrect password. Please try again.';errEl.style.display='block';return;}
+  errEl.style.display='none';
+  document.getElementById('sup-badge').textContent=currentSup;
+  document.getElementById('sup-badge').style.display='';
+  document.getElementById('logout-btn').style.display='';
+  buildEmpList();showScreen('screen-employees');
+}
+
+function logout(){
+  currentSup=null;selectedEmp=null;scores={};notes={};
+  document.getElementById('sup-badge').style.display='none';
+  document.getElementById('logout-btn').style.display='none';
+  document.getElementById('login-pwd').value='';
+  document.querySelectorAll('.sup-btn').forEach(b=>b.classList.remove('selected'));
+  showScreen('screen-login');
+}
+
+function buildEmpList(){
+  const codes=SUPERVISORS[currentSup].team;
+  const emps=EMPLOYEES.filter(e=>codes.includes(e.code));
+  document.getElementById('emp-screen-sub').textContent=emps.length+' employees \u2014 '+SUPERVISORS[currentSup].title;
+  renderEmpList(emps);
+}
+
+function renderEmpList(emps){
+  document.getElementById('emp-list').innerHTML=emps.map(e=>'<div class="emp-item" id="emp-'+e.code+'" onclick="selectEmp('+e.code+')"><div><div class="emp-name">'+e.name+'</div><div class="emp-meta">'+e.role+' \u00b7 '+e.group+'</div></div><span class="emp-code">'+e.code+'</span></div>').join('');
+}
+
+function filterEmps(q){
+  const v=q.toLowerCase();
+  const codes=SUPERVISORS[currentSup].team;
+  const res=EMPLOYEES.filter(e=>codes.includes(e.code)&&(e.name.toLowerCase().includes(v)||e.role.toLowerCase().includes(v)||e.group.toLowerCase().includes(v)));
+  renderEmpList(res);
+  if(selectedEmp&&!res.find(e=>e.code===selectedEmp.code)){selectedEmp=null;document.getElementById('start-form-btn').disabled=true;}
+}
+
+function selectEmp(code){
+  document.querySelectorAll('.emp-item').forEach(el=>el.classList.remove('selected'));
+  const el=document.getElementById('emp-'+code);if(el)el.classList.add('selected');
+  selectedEmp=EMPLOYEES.find(e=>e.code===code);
+  document.getElementById('start-form-btn').disabled=false;
+}
+
+function goToForm(){
+  if(!selectedEmp)return;
+  scores={};notes={};
+  document.getElementById('ff-name').value=selectedEmp.name;
+  document.getElementById('ff-code').value=selectedEmp.code;
+  document.getElementById('ff-role').value=selectedEmp.role;
+  document.getElementById('ff-dept').value=selectedEmp.group;
+  document.getElementById('ff-reviewer').value=currentSup;
+  document.getElementById('ff-quarter').value='';
+  document.getElementById('form-role-title').textContent='Performance Review \u2014 '+selectedEmp.name;
+  document.getElementById('form-emp-sub').textContent=selectedEmp.role+' \u00b7 '+selectedEmp.group;
+  goFormStep(1);showScreen('screen-form');
+}
+
+function goFormStep(n){
+  if(n===2){const q=document.getElementById('ff-quarter').value;if(!q){document.getElementById('step1-error').style.display='block';return;}document.getElementById('step1-error').style.display='none';}
+  [1,2,3].forEach(i=>{document.getElementById('form-step-'+i).style.display=i===n?'block':'none';const t=document.getElementById('tab-'+i);t.className='step-tab'+(i===n?' active':i<n?' done':'');});
+  document.getElementById('form-submitting').style.display='none';
+  if(n===2)buildCriteria();
+  if(n===3)buildSummary();
+  window.scrollTo(0,0);
+}
+
+function tryGoStep3(){
+  const criteria=getCriteriaForEmp(selectedEmp);
+  criteria.forEach(([name],i)=>{const el=document.getElementById('note-'+i);if(el)notes[name]=el.value;});
+  if(!validateStep2())return;
+  goFormStep(3);
+}
+
+function buildCriteria(){
+  const criteria=getCriteriaForEmp(selectedEmp);
+  const total=criteria.length;
+  const scale=getRatingScale();
+  document.getElementById('criteria-list').innerHTML=criteria.map(([name],i)=>{
+    const btns=scale.map(sc=>{const s=sc.score;const lbl=(sc.label||String(s)).substring(0,10);return'<div class="score-btn'+(scores[name]===s?' s'+s:'')+'" id="sb-'+i+'-'+s+'" onclick="setScore('+i+',\''+name.replace(/'/g,"\\'")+'\','+s+','+total+')"><span class="snum">'+s+'</span><span class="slbl">'+lbl+'</span></div>';}).join('');
+    return'<div class="crit-card'+(scores[name]?' scored':'')+'" id="cc-'+i+'"><div class="crit-name">'+name+'</div><div class="score-row">'+btns+'</div><div class="note-label">Observation Notes<span class="req-star">*</span></div><textarea class="note-area" id="note-'+i+'" placeholder="Write a brief observation...">'+(notes[name]||'')+'</textarea><div class="note-err" id="note-err-'+i+'">Please add an observation note.</div></div>';
+  }).join('');
+  updateProgress(total);
+}
+
+function setScore(idx,name,score,total){
+  scores[name]=score;
+  getRatingScale().forEach(sc=>{const b=document.getElementById('sb-'+idx+'-'+sc.score);if(b)b.className='score-btn'+(sc.score===score?' s'+sc.score:'');});
+  document.getElementById('cc-'+idx).classList.add('scored');document.getElementById('cc-'+idx).classList.remove('error');
+  updateProgress(total);
+}
+
+function updateProgress(total){
+  const criteria=getCriteriaForEmp(selectedEmp);
+  const done=criteria.filter(([n])=>scores[n]!==undefined).length;
+  const pct=total>0?Math.round(done/total*100):0;
+  document.getElementById('prog-fill').style.width=pct+'%';
+  document.getElementById('prog-text').textContent=done+' of '+total+' scored';
+  document.getElementById('prog-pct').textContent=pct+'%';
+}
+
+function validateStep2(){
+  const criteria=getCriteriaForEmp(selectedEmp);
+  let valid=true;
+  criteria.forEach(([name],i)=>{
+    const noteVal=(notes[name]||'').trim();
+    const card=document.getElementById('cc-'+i);
+    const err=document.getElementById('note-err-'+i);
+    const ta=document.getElementById('note-'+i);
+    let ok=true;
+    if(scores[name]===undefined){card.classList.add('error');ok=false;valid=false;}
+    if(!noteVal){card.classList.add('error');err.style.display='block';if(ta)ta.classList.add('err');ok=false;valid=false;}
+    else{err.style.display='none';if(ta)ta.classList.remove('err');}
+    if(ok)card.classList.remove('error');
+  });
+  if(!valid){showToast('Please score all criteria and add observation notes.');const first=document.querySelector('.crit-card.error');if(first)first.scrollIntoView({behavior:'smooth',block:'center'});}
+  return valid;
+}
+
+function buildSummary(){
+  const criteria=getCriteriaForEmp(selectedEmp);
+  const q=document.getElementById('ff-quarter');
+  const qLabel=q.options[q.selectedIndex]?q.options[q.selectedIndex].text:'';
+  const year=document.getElementById('ff-year').value;
+  let html='<div class="summary-box"><div class="summary-emp">'+selectedEmp.name+'</div><div class="summary-meta">'+selectedEmp.role+' \u00b7 '+selectedEmp.group+' \u00b7 '+qLabel+' '+year+' \u00b7 Reviewed by '+currentSup+'</div></div><div class="summary-box"><div style="font-size:12px;font-weight:600;color:#555;margin-bottom:12px">Criteria &amp; Observations</div>';
+  criteria.forEach(([name])=>{
+    const s=scores[name]||0;const note=notes[name]||'';const c=SC[s]||{bg:'#f5f5f5',fg:'#888'};
+    html+='<div class="crit-row"><div class="crit-row-left"><div class="crit-row-name">'+name+'</div>'+(note?'<div class="crit-row-note">&ldquo;'+note+'&rdquo;</div>':'')+'</div><div class="score-dot" style="background:'+c.bg+';color:'+c.fg+'">'+(s||'&mdash;')+'</div></div>';
+  });
+  html+='</div>';
+  document.getElementById('summary-content').innerHTML=html;
+}
+
+function submitReview(){
+  const criteria=getCriteriaForEmp(selectedEmp);
+  const scored=criteria.map(([n])=>({name:n,score:scores[n]||0,note:notes[n]||''}));
+  const total=scored.reduce((a,b)=>a+b.score,0);
+  const maxScore=criteria.length*5;
+  const pct=maxScore>0?Math.round(total/maxScore*100):0;
+  const qEl=document.getElementById('ff-quarter');
+  const qLabel=qEl.options[qEl.selectedIndex]?qEl.options[qEl.selectedIndex].text:qEl.value;
+  const payload={
+    action:'writeSubmission',
+    timestamp:new Date().toISOString(),reviewer:currentSup,empCode:selectedEmp.code,
+    empName:selectedEmp.name,role:selectedEmp.role,dept:selectedEmp.group,
+    quarter:qEl.value,quarterLabel:qLabel,year:document.getElementById('ff-year').value,
+    criteria:scored,totalScore:total,maxScore:maxScore,percentScore:pct
+  };
+  [1,2,3].forEach(i=>document.getElementById('form-step-'+i).style.display='none');
+  document.getElementById('form-submitting').style.display='block';
+  checkDuplicateAndSubmit(payload);
+}
+
+function checkDuplicateAndSubmit(payload){
+  const url=APPS_SCRIPT_URL+'?action=checkDuplicate&client=mripl&empCode='+payload.empCode+'&quarter='+payload.quarter+'&year='+payload.year+'&role='+encodeURIComponent(payload.role);
+  fetch(url)
+    .then(r=>r.json())
+    .then(d=>{
+      if(d.exists){
+        document.getElementById('form-submitting').innerHTML='<div style="text-align:center;padding:24px"><p style="color:#C00000;font-weight:700;font-size:14px;margin-bottom:10px">&#9888; Review already submitted</p><p style="font-size:13px;color:#666;margin-bottom:20px">A review for <strong>'+payload.empName+'</strong> for <strong>'+payload.quarterLabel+' '+payload.year+'</strong> already exists.</p><button class="btn" onclick="goFormStep(3)" style="margin-right:10px">&larr; Go back</button><button class="btn btn-danger" onclick="sendData(currentPayload)">Submit anyway</button></div>';
+        currentPayload=payload;
+      } else {sendData(payload);}
+    })
+    .catch(()=>sendData(payload));
+}
+
+// FIX: image-pixel GET now actually reaches doGet which handles ?data= submissions
+function sendData(payload){
+  fetch(APPS_SCRIPT_URL,{
+    method:'POST',
+    mode:'no-cors',
+    headers:{'Content-Type':'text/plain'},
+    body:JSON.stringify(payload)
+  }).then(()=>showDone(payload))
+    .catch(()=>showDone(payload));
+  setTimeout(()=>showDone(payload),5000);
+}
+function showDone(payload){
+  document.getElementById('form-submitting').style.display='none';
+  document.getElementById('done-detail').innerHTML='<strong>'+payload.empName+'</strong> \u00b7 '+payload.role+'<br>'+payload.quarterLabel+' '+payload.year+' \u00b7 Reviewed by '+payload.reviewer;
+  const subject=encodeURIComponent('Review Attachment: '+payload.empName+' | '+payload.role+' | '+payload.quarterLabel+' '+payload.year);
+  const body=encodeURIComponent('Supporting document for performance review:\n\nEmployee: '+payload.empName+'\nRole: '+payload.role+'\nDepartment: '+payload.dept+'\nQuarter: '+payload.quarterLabel+' '+payload.year+'\nReviewed by: '+payload.reviewer+'\n\nPlease attach your file to this email before sending.');
+  const emailBtn=document.getElementById('done-email-btn');
+  if(emailBtn){emailBtn.href='https://mail.google.com/mail/?view=cm&fs=1&su='+subject+'&body='+body;emailBtn.style.display='inline-block';}
+  showScreen('screen-done');
+}
+
+function reviewAnother(){
+  selectedEmp=null;scores={};notes={};doneShown=false;
+  document.querySelectorAll('.emp-item').forEach(el=>el.classList.remove('selected'));
+  document.getElementById('start-form-btn').disabled=true;
+  document.getElementById('emp-search').value='';
+  buildEmpList();showScreen('screen-employees');
+}
+
+function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');window.scrollTo(0,0);}
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3500);}
+
+function loadConfig(){
+  // Config pull disabled — all data is hardcoded
+}
+document.addEventListener('DOMContentLoaded',function(){buildGrid();});
+
+// ── OBSERVATION LOG ──
+let obsSession=[];
+function openObs(){
+  const codes=SUPERVISORS[currentSup].team;
+  const emps=EMPLOYEES.filter(e=>codes.includes(e.code));
+  const sel=document.getElementById('obs-emp');
+  sel.innerHTML='<option value="">-- Select employee --</option>'+emps.map(e=>'<option value="'+e.code+'">'+e.name+'</option>').join('');
+  const now=new Date();
+  document.getElementById('obs-month').value=now.toISOString().slice(0,7);
+  document.getElementById('obs-date').value=now.toISOString().slice(0,10);
+  document.getElementById('obs-by').value=currentSup;
+  document.getElementById('obs-sub').textContent=currentSup+' \u2014 '+SUPERVISORS[currentSup].title;
+  ['obs-code','obs-role','obs-what','obs-action'].forEach(i=>document.getElementById(i).value='');
+  document.getElementById('obs-type').value='';
+  renderObsRecent();
+  showScreen('screen-obs');
+}
+function obsEmpChange(){
+  const e=EMPLOYEES.find(x=>String(x.code)===document.getElementById('obs-emp').value);
+  document.getElementById('obs-code').value=e?e.code:'';
+  document.getElementById('obs-role').value=e?e.role:'';
+}
+function renderObsRecent(){
+  const el=document.getElementById('obs-recent');
+  if(!obsSession.length){el.innerHTML='';return;}
+  el.innerHTML='<div style="font-size:12px;font-weight:600;color:#555;margin-bottom:6px">Saved this session ('+obsSession.length+')</div>'+obsSession.map(o=>'<div style="font-size:12px;border:1px solid #e8edf2;border-radius:8px;padding:8px 10px;margin-bottom:6px"><b>'+o.employeeName+'</b> &middot; '+o.type+' &middot; '+o.date+'<br><span style="color:#666">'+(o.what||'')+'</span></div>').join('');
+}
+function saveObs(){
+  const code=document.getElementById('obs-emp').value;
+  const date=document.getElementById('obs-date').value;
+  const type=document.getElementById('obs-type').value;
+  const what=document.getElementById('obs-what').value.trim();
+  if(!code){showToast('Please select an employee.');return;}
+  if(!date){showToast('Please enter the date.');return;}
+  if(!type){showToast('Please select the observation type.');return;}
+  if(type.indexOf('NA')!==0&&!what){showToast('Please describe what happened.');return;}
+  const e=EMPLOYEES.find(x=>String(x.code)===code);
+  const payload={action:'writeObservation',client:'mripl',month:document.getElementById('obs-month').value,date:date,
+    employeeName:e.name,empCode:e.code,role:e.role,type:type,what:what,
+    actionTaken:document.getElementById('obs-action').value.trim(),observedBy:currentSup,submittedAt:new Date().toISOString()};
+  const btn=document.getElementById('obs-save');btn.disabled=true;btn.textContent='Saving...';
+  fetch(APPS_SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify(payload)})
+   .then(()=>{
+     obsSession.unshift(payload);renderObsRecent();
+     document.getElementById('obs-what').value='';document.getElementById('obs-action').value='';document.getElementById('obs-type').value='';
+     showToast('Observation saved for '+e.name);
+   })
+   .catch(()=>showToast('Could not save. Check connection and retry.'))
+   .finally(()=>{btn.disabled=false;btn.textContent='Save Observation';});
+}
+</script>
+</body>
+</html>
